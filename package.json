@@ -1,0 +1,15 @@
+{
+  "name": "finsight",
+  "private": true,
+  "scripts": {
+    "test:browser": "node tests/test_report_polling.js",
+    "test:chat": "node tests/test_chat_layout.js",
+    "test:tools": "node tests/test_workspace_tools.js",
+    "test:company": "node tests/test_company_pages.js",
+    "test:health": "node tests/test_health_scores.js",
+    "test:collect": "node tests/test_collect_and_pager.js"
+  },
+  "devDependencies": {
+    "playwright": "1.58.2"
+  }
+}

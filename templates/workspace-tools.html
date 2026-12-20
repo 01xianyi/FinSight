@@ -1,0 +1,23 @@
+<section id="peersView" class="view hidden" aria-labelledby="peersTitle">
+  <div class="welcome-line">
+    <div><span class="eyebrow">COMPANIES, IN PERSPECTIVE</span><h1 id="peersTitle" tabindex="-1">放在一起，才能看出不同。</h1><p>对齐交易日期，比较最多十家公司在同一区间的表现。</p></div>
+    <button class="button subtle small" id="exportPeers" disabled>{{ icon('download') }} 导出对比 CSV</button>
+  </div>
+  <section class="panel peer-controls">
+    <div class="tool-stock-search">
+      <label class="tool-input">{{ icon('search') }}<input id="peerSearch" type="search" autocomplete="off" placeholder="搜索并加入对比：公司名称或代码" aria-label="搜索并加入对比公司" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="peerResults"></label>
+      <div id="peerResults" class="tool-search-results hidden" role="listbox" aria-label="可加入对比的公司"></div>
+    </div>
+    <button class="button subtle small" id="peerUseCurrent" disabled>{{ icon('plus') }} 加入当前标的</button>
+    <span class="tool-limit" id="peerCount">0 / 10 家公司</span>
+  </section>
+  <div class="peer-quick-picks" id="peerQuickPicks" aria-label="从关注和报告中快速添加"></div>
+  <section class="panel peer-chart-panel">
+    <div class="tool-panel-heading"><div><h2>从同一个起点，看相对变化</h2><p id="peerInterval">首个共同交易日归零 · 历史收盘价比较</p></div><div class="tool-heading-actions"><div class="chart-ranges" role="group" aria-label="公司对比区间"><button data-peer-range="7" aria-pressed="false">近 7 交易日</button><button class="active" data-peer-range="30" aria-pressed="true">近 30 交易日</button></div><button class="icon-button" id="refreshPeers" aria-label="刷新所有对比公司的行情" title="刷新对比行情" disabled>{{ icon('refresh') }}</button></div></div>
+    <div class="peer-legend" id="peerLegend"></div>
+    <div class="peer-chart" id="peerChart"><div class="tool-empty">{{ icon('compare') }}<h3>先放入两家公司。</h3><p>从搜索、关注列表或最近研究中添加，比较才有意义。</p></div></div>
+    <div class="tool-panel-footer"><span>仅使用共同交易日；缺失数据不会补成零。</span><span>公开历史行情 · 非实时交易报价</span></div>
+  </section>
+  <div class="peer-cards" id="peerCards"></div>
+</section>
+

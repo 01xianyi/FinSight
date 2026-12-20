@@ -1,0 +1,41 @@
+# Local configuration and credentials
+.env
+.env.*
+*.env
+*.pem
+*.p12
+*.pfx
+*.key
+session_secret
+
+# Local data and generated reports
+instance/
+cache/
+result/
+workspace/
+log/
+logs/
+*.log
+tgrokelog
+*.db
+*.db-*
+*.sqlite*
+
+# Environments, tests and build output
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+artifacts/
+playwright-report/
+test-results/
+output/
+tmp/
+*.bak*
+*.backup-*
+*.before*
+.vscode/
+.idea/
+.DS_Store

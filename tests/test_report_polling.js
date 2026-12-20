@@ -1,0 +1,138 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const {chromium} = require('playwright');
+const {registerTestUser} = require('./register_test_user');
+
+(async () => {
+    const browser = await chromium.launch({headless:true, channel:'chrome'});
+    const context = await browser.newContext({viewport:{width:1440,height:1000}, permissions:['clipboard-read','clipboard-write']});
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const root = process.env.FIN_REPORT_TEST_URL || 'http://127.0.0.1:5230';
+    fs.mkdirSync('artifacts', {recursive:true});
+    try {
+        const {username, password} = await registerTestUser(page, root);
+        await page.goto(root + '/login');
+        await page.fill('#username',username); await page.fill('#password','wrong');
+        await page.click('button[type=submit]'); await page.waitForSelector('.auth-error');
+        await page.fill('#password',password); await page.click('button[type=submit]');
+        await page.waitForURL('**/chat');
+        await page.waitForFunction(() => document.getElementById('statReports').textContent !== '—');
+        assert.equal(await page.locator('#statReports').textContent(), String((await (await page.request.get(root + '/api/reports')).json()).reports.length).padStart(2,'0'));
+        await page.keyboard.press('Control+k');
+        assert.equal(await page.locator('#stockSearch').evaluate(element => element === document.activeElement), true);
+        await page.fill('#stockSearch','600519');
+        await page.waitForSelector('.search-result'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+        assert.equal(await page.locator('#selectedStockName').textContent(),'贵州茅台');
+        await page.click('#watchButton'); assert.equal(await page.locator('#statWatch').textContent(),'01');
+        assert.equal(await page.locator('#researchBuilder h2').textContent(),'一份完整研报，覆盖四个章节');
+        await page.click('.nav-item[data-view="library"]'); await page.waitForSelector('#reportTable [data-open-report]');
+        const reports = (await (await page.request.get(root + '/api/reports')).json()).reports;
+        const report = reports.find(item => item.report_type === '股票分析报告');
+        assert.ok(report);
+        await page.locator(`#reportTable [data-favorite="${report.filename}"]`).click();
+        await page.click('.nav-item[data-view="favorites"]');
+        assert.equal(await page.locator('#reportTable tr').count(),1);
+        await page.locator(`#reportTable [data-open-report="${report.filename}"]`).first().click();
+        await page.waitForSelector('#reportContent h1');
+        await page.click('[data-assistant-tab="notes"]');
+        await page.fill('#researchNotes','待跟踪：现金流质量与估值变化。');
+        await page.reload(); await page.waitForFunction(() => document.getElementById('statReports').textContent !== '—');
+        await page.click('.nav-item[data-view="favorites"]');
+        await page.locator(`#reportTable [data-open-report="${report.filename}"]`).first().click();
+        await page.waitForSelector('#reportContent h1');
+        assert.equal(await page.locator('#researchNotes').inputValue(),'待跟踪：现金流质量与估值变化。');
+        await page.click('#fontButton');
+        assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--report-font')),'18px');
+        await page.setViewportSize({width:1280,height:1000});
+        assert.equal(await page.locator('#reportContent').evaluate(element => getComputedStyle(element).fontSize),'18px');
+        await page.setViewportSize({width:1440,height:1000});
+        await page.click('#copyReport');
+        assert.ok((await page.evaluate(() => navigator.clipboard.readText())).length > 100);
+        const downloadEvent = page.waitForEvent('download');
+        await page.click('#downloadReport');
+        assert.equal((await downloadEvent).suggestedFilename(), report.filename);
+        await page.click('#focusButton'); assert.ok(await page.locator('body').evaluate(element => element.classList.contains('focus-mode')));
+        await page.keyboard.press('Escape');
+        await page.reload(); await page.waitForFunction(() => document.getElementById('statReports').textContent !== '—');
+        assert.equal(await page.locator('#statWatch').textContent(),'01');
+        await page.click('.nav-item[data-view="favorites"]');
+        await page.locator(`#reportTable [data-open-report="${report.filename}"]`).first().click();
+        await page.waitForSelector('#reportContent h1');
+        assert.equal(await page.locator('#researchNotes').inputValue(),'待跟踪：现金流质量与估值变化。');
+
+        let questionBody;
+        await page.route('**/ask_question_stream', async route => {
+            questionBody = route.request().postDataJSON();
+            await route.fulfill({contentType:'text/event-stream', body:'data: {"event":"answer_chunk","details":{"chunk":"**核心观点**："}}\n\ndata: {"event":"answer_chunk","details":{"chunk":"保持独立判断。"}}\n\ndata: {"status":"completed","answer":"**核心观点**：保持独立判断。"}\n\n'});
+        });
+        await page.click('[data-assistant-tab="chat"]');
+        await page.locator('[data-question]').first().click();
+        await page.click('#sendQuestion');
+        await page.waitForSelector('.message-copy');
+        assert.equal(questionBody.report_type,'股票分析报告');
+        assert.equal(await page.locator('.message.assistant strong').textContent(),'核心观点');
+        await page.click('#clearChat'); assert.equal(await page.locator('.message').count(),0);
+
+        await page.unroute('**/ask_question_stream');
+        let heldQuestion;
+        await page.route('**/ask_question_stream', route => {heldQuestion = route;});
+        await page.fill('#questionInput','请进一步分析风险。');
+        const questionStarted = page.waitForRequest('**/ask_question_stream');
+        await page.click('#sendQuestion'); await questionStarted;
+        await page.waitForSelector('#stopAnswer:not(.hidden)');
+        await page.click('#stopAnswer');
+        await page.waitForSelector('#stopAnswer', {state:'hidden'});
+        assert.equal(await page.locator('.message-copy').count(),0);
+        assert.equal(await page.locator('#sendQuestion').isVisible(),true);
+        await heldQuestion.abort();
+        await page.unroute('**/ask_question_stream');
+        await page.click('#clearChat');
+
+        await page.click('#backHome'); await page.click('.nav-item[data-view="library"]');
+        const checks = page.locator('.compare-check');
+        await checks.nth(0).check(); await checks.nth(1).check();
+        await page.click('#compareButton'); await page.waitForSelector('.compare-document');
+        assert.equal(await page.locator('.compare-document').count(),2);
+        await page.screenshot({path:'artifacts/finsight-compare.png',fullPage:true});
+        await page.click('#backLibrary'); await page.locator('[data-view="home"]').first().click();
+        let submitted;
+        // 说明：报告库里有当天生成的报告时，前端会直接复用、不会发起生成请求。
+        // 这里先把「查已有报告」打成 404，确保测试稳定走到生成分支。
+        await page.route('**/read_report/**', async route => {await route.fulfill({status:404, json:{error:'not found'}});});
+        await page.route('**/generate_report', async route => {submitted = route.request().postDataJSON(); await route.fulfill({json:{task_id:'browser-qa'}});});
+        let polls = 0;
+        await page.route('**/report_status/browser-qa', async route => {polls++; await route.fulfill({json:{status:'处理中',progress:{step:'judge_round_1'}}});});
+        await page.keyboard.press('Control+k');
+        await page.fill('#stockSearch','600519'); await page.waitForSelector('.search-result'); await page.locator('.search-result').first().click();
+        await page.click('#generateButton');
+        await page.waitForFunction(() => document.getElementById('generationStatus').textContent.includes('交叉审阅'));
+        assert.equal(submitted.report_type,'股票分析报告');
+        assert.ok(polls > 0);
+        await page.screenshot({path:'artifacts/finsight-progress.png',fullPage:true});
+        await page.reload();
+        await page.waitForFunction(() => document.getElementById('generationStatus').textContent.includes('交叉审阅'));
+        assert.equal(await page.locator('#researchStockName').textContent(),'贵州茅台');
+        assert.equal(await page.locator('#researchTypeLabel').textContent(),'完整公司研报');
+        await page.click('#cancelGeneration');
+        assert.equal(await page.locator('#generationPanel').isVisible(),false);
+        assert.ok((await page.locator('#reportContent').textContent()).includes('已停止等待'));
+        await page.click('#backHome');
+        await page.unroute('**/generate_report');
+        await page.route('**/generate_report', route => route.fulfill({json:{task_id:'browser-failure'}}));
+        await page.route('**/report_status/browser-failure', route => route.fulfill({json:{status:'失败',error:'数据源暂不可用，请重试。'}}));
+        await page.click('#generateButton');
+        await page.waitForFunction(() => document.getElementById('reportContent').textContent.includes('数据源暂不可用'));
+        assert.equal(await page.locator('#generationPanel').isVisible(),false);
+        assert.equal(await page.locator('#regenerateButton').isEnabled(),true);
+        await page.click('#backHome');
+        await page.screenshot({path:'artifacts/finsight-desktop.png',fullPage:true});
+        for (const width of [1280,1920]) {
+            await page.setViewportSize({width,height:1000});
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
+        }
+        assert.deepEqual(errors,[]);
+        console.log('Desktop QA passed: login, search, keyboard shortcuts, watchlist, favorites, instant notes persistence, reading/font/focus, copy/download, chat SSE, comparison, task recovery after reload, progress/cancel and 1280–1920px layouts.');
+    } finally {await browser.close();}
+})().catch(error => {console.error(error);process.exitCode = 1;});

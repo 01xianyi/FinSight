@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#142d27"><title>FinSight · 智能投研工作台</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css', v=asset_version('app.css')) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='tools.css', v=asset_version('tools.css')) }}">
+<script src="{{ url_for('static', filename='vendor/marked.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='vendor/purify.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='app.js', v=asset_version('app.js')) }}" defer></script>
+</head>
+<body data-user-id="{{ user.id }}" data-user-name="{{ user.username }}" data-model="{{ model }}">
+{% include 'icons.html' %}{% from 'icons.html' import icon %}
+
+<aside class="sidebar" id="sidebar">
+<a class="brand" href="/chat" aria-label="FinSight 工作台"><span class="brand-symbol">{{ icon('chart') }}</span><span class="brand-copy">FinSight<span class="brand-dot">.</span></span><small class="brand-tagline">FINANCIAL INTELLIGENCE</small></a>
+<div class="sidebar-label">研究空间 <span>WORKSPACE</span></div>
+<nav class="main-nav" aria-label="主导航">
+<button class="nav-item active" data-view="home">{{ icon('grid') }}<span>研究工作台</span><span class="nav-indicator"></span></button>
+<button class="nav-item" data-view="library">{{ icon('file') }}<span>报告库</span><span class="nav-count" id="navReportCount">0</span></button>
+<button class="nav-item" data-view="favorites">{{ icon('star') }}<span>我的收藏</span></button>
+<button class="nav-item" data-view="peers">{{ icon('compare') }}<span>公司对比</span><span class="nav-new">NEW</span></button>
+<button class="nav-item" data-view="pulse">{{ icon('globe') }}<span>公司动态</span></button>
+<button class="nav-item" data-view="health">{{ icon('chart') }}<span>公司体检</span></button>
+</nav>
+<div class="sidebar-divider"></div>
+<div class="sidebar-label">关注标的 <button class="small-icon" id="addWatch" aria-label="添加关注股票">+</button></div>
+<div id="watchlist" class="watchlist"><p class="sidebar-empty">选中股票后，点击星标关注。</p></div>
+<div class="shortcuts-hint"><span>快速查找标的</span><kbd>Ctrl K</kbd></div>
+<div class="sidebar-bottom">
+<button class="method-card" id="methodButton"><span class="method-icon">{{ icon('spark') }}</span><span><strong>研究方法</strong><small>两种视角，一份判断</small></span>{{ icon('chevron') }}</button>
+<div class="model-status"><span class="status-dot"></span><span>DeepSeek Flash</span><span class="mini-label">AI</span></div>
+<div class="user-row"><span class="avatar">{{ user.username[0]|upper }}</span><span class="user-info">{{ user.username }}<small>个人研究空间</small></span><form action="/logout" method="post"><button class="small-icon" aria-label="退出登录" title="退出登录">{{ icon('logout') }}</button></form></div>
+</div>
+</aside>
+<main class="main-shell">
+<header class="topbar">
+<button class="back-to-research hidden" id="backToCompare" type="button">
+<span class="back-to-research-icon">{{ icon('arrow') }}</span>
+<span class="back-to-research-label">返回对照</span>
+<span class="back-to-research-status" id="backToCompareStatus"></span>
+</button>
+<button class="back-to-research hidden" id="backToResearch" type="button"><span class="back-to-research-icon">{{ icon('arrow') }}</span><span class="back-to-research-label" id="backToResearchLabel">返回当前研究</span><span class="back-to-research-status" id="backToResearchStatus"></span></button><div class="page-heading"><span id="pageLabel">研究工作台</span><span class="workspace-tag">A 股</span></div>
+<div class="search-wrap"><div class="search-field">{{ icon('search') }}<input id="stockSearch" type="search" autocomplete="off" placeholder="搜索股票名称或代码" aria-label="搜索股票名称或代码" role="combobox" aria-autocomplete="list" aria-controls="searchResults" aria-expanded="false"><kbd>Ctrl K</kbd></div><div class="search-results hidden" id="searchResults" role="listbox" aria-label="搜索结果"></div></div>
+<div class="header-date" id="headerDate"></div>
+</header>
+<div class="main-content">
+<section id="homeView" class="view" aria-labelledby="homeTitle">
+<div class="welcome-line"><div><span class="eyebrow" lang="en">A LITTLE CLARITY. A BETTER DECISION.</span><h1 tabindex="-1">让每一次决策，都更有依据<span>。</span></h1><p>数据、观点与风险，在同一个研究空间相遇。</p></div><span class="market-note"><span class="status-dot"></span>专注中国 A 股市场</span></div>
+<div class="home-topline">
+<div class="overview-stats">
+<div class="stat-card"><span class="stat-icon mint">{{ icon('file') }}</span><div><span>研究报告</span><strong id="statReports">—</strong></div><small>你的研究积累</small></div>
+<div class="stat-card"><span class="stat-icon sand">{{ icon('star') }}</span><div><span>关注标的</span><strong id="statWatch">0</strong></div><small>值得持续跟踪</small></div>
+<div class="stat-card"><span class="stat-icon lavender">{{ icon('globe') }}</span><div><span>研报章节</span><strong>04<em>个</em></strong></div><small>一份完整公司研报</small></div>
+<div class="stat-card"><span class="stat-icon blue">{{ icon('spark') }}</span><div><span>交叉验证</span><strong>02<em>视角</em></strong></div><small>财务 × 行业策略</small></div>
+</div>
+<div class="tool-launchers" aria-label="研究工具箱">
+<button data-view="peers"><span class="tool-launch-icon">{{ icon('compare') }}</span><span><strong>把公司放在一起看</strong><small>行情对齐 · 收益与回撤</small></span>{{ icon('arrow') }}</button>
+</div>
+</div>
+<div class="home-grid">
+<div class="home-primary">
+<div class="research-hero"><div class="hero-copy"><span class="hero-pill">{{ icon('spark') }} AI RESEARCH STUDIO</span><h2>看见数据背后的<br><span>投资逻辑。</span></h2><p>从财务质量到行业趋势，让两种研究视角<br class="desktop-break">共同完成一份完整的公司研报。</p><button class="button hero-button" id="startResearch">开启一次研究 {{ icon('arrow') }}</button></div><div class="hero-art" aria-hidden="true"><div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div><div class="art-paper paper-back"><span></span><span></span></div><div class="art-paper paper-front"><div class="paper-title"><i></i>RESEARCH NOTES</div><div class="paper-rule"></div><svg viewBox="0 0 200 85"><path d="M0 72 22 62 44 67 65 43 86 50 104 32 122 42 144 18 165 26 196 6" fill="none" stroke="#4f977a" stroke-width="3" stroke-linejoin="round"/><path d="M0 72 22 62 44 67 65 43 86 50 104 32 122 42 144 18 165 26 196 6V85H0z" fill="#e7eee5"/></svg><span class="paper-bar"></span><span class="paper-bar short"></span><div class="paper-bottom">FINANCIAL × STRATEGY <span>↗</span></div></div><span class="art-star">✦</span></div></div>
+<section class="panel research-builder" id="researchBuilder" aria-labelledby="builderHeading">
+<div class="section-heading"><div><span class="eyebrow" lang="en">START YOUR RESEARCH</span><h2 id="builderHeading">一份完整研报，覆盖四个章节</h2></div><span class="step-label">01 选标的 / 02 生成报告</span></div>
+<div class="stock-selection" id="selectedStockCard"><span class="stock-monogram">{{ icon('search') }}</span><div><strong id="selectedStockName">先选择一只股票</strong><span id="selectedStockCode">在顶部搜索名称或代码，开启研究</span></div><button class="icon-button" id="watchButton" aria-label="关注当前股票" disabled>{{ icon('star') }}</button><button class="text-button" id="changeStock">选择标的 {{ icon('chevron') }}</button></div>
+<div class="report-outline" aria-label="完整研报构成">
+<article class="report-section-card"><span class="report-section-number">01</span><span class="report-section-icon">{{ icon('globe') }}</span><div><strong>宏观经济与行业分析</strong><span>宏观政策、行业周期、产业竞争与公司位置</span></div></article>
+<article class="report-section-card"><span class="report-section-number">02</span><span class="report-section-icon">{{ icon('chart') }}</span><div><strong>财务指标深度解析</strong><span>成长、盈利、偿债、运营效率与现金流质量</span></div></article>
+<article class="report-section-card"><span class="report-section-number">03</span><span class="report-section-icon">{{ icon('file') }}</span><div><strong>技术面与资金流向</strong><span>行情趋势、量价变化与市场情绪（视数据可用性）</span></div></article>
+<article class="report-section-card"><span class="report-section-number">04</span><span class="report-section-icon">{{ icon('shield') }}</span><div><strong>风险评估与投资建议</strong><span>主要不确定性、动态跟踪重点与审慎建议</span></div></article>
+</div>
+<div class="builder-footer"><span>{{ icon('lock') }} 基于公开数据，审慎交叉验证</span><button class="button primary" id="generateButton" disabled>{{ icon('spark') }} 生成研究报告 {{ icon('arrow') }}</button></div>
+</section>
+</div>
+<div class="home-secondary">
+<section class="panel recent-panel"><div class="section-heading compact"><h2>最近的研究</h2><button class="text-button" data-view="library">全部 {{ icon('arrow') }}</button></div><div class="recent-list" id="recentReports" role="status" aria-live="polite"><div class="loading-placeholder">正在整理你的研究...</div></div></section>
+<section class="panel watch-updates-panel"><div class="section-heading compact"><h2>关注标的动态</h2><button class="text-button" id="refreshWatchUpdates" aria-label="刷新关注标的动态" title="刷新关注标的动态">{{ icon('refresh') }}</button></div><div class="watch-updates" id="watchUpdates" role="status" aria-live="polite"><div class="loading-placeholder">添加关注后，这里会显示近 30 天的公司公告。</div></div></section>
+<section class="insight-card"><span class="eyebrow" lang="en">A THOUGHT FOR TODAY</span><span class="quote-mark">“</span><blockquote>价格是你付出的，<br>价值是你得到的。</blockquote><div class="quote-source"><span></span>Warren Buffett</div><div class="insight-footer">保持独立思考，关注长期价值 {{ icon('arrow') }}</div></section>
+<section class="research-tip">{{ icon('info') }}<p>好的研究，也包含对不确定性的理解。<br><span>分析仅供参考，不构成投资建议。</span></p></section>
+</div>
+</div>
+</section>
+<section id="libraryView" class="view hidden" aria-labelledby="libraryTitle"><div class="welcome-line"><div><span class="eyebrow" lang="en">YOUR RESEARCH COLLECTION</span><h1 id="libraryTitle" tabindex="-1">把研究，沉淀为判断。</h1><p id="libraryDescription">回看每一份报告，发现观点如何随时间演进。</p></div><button class="button primary" data-view="home">{{ icon('spark') }} 新建研究</button></div><section class="panel library-panel"><div class="library-toolbar"><div class="library-search">{{ icon('search') }}<input id="librarySearch" placeholder="搜索公司、代码或报告类型" aria-label="搜索报告"></div><select id="libraryType" aria-label="筛选报告类型"><option value="">全部类型</option><option>股票分析报告</option><option>前景分析</option><option>风险预测</option><option>行业市场分析</option></select><select id="librarySort" aria-label="排序报告"><option value="newest">最近更新</option><option value="name">公司名称</option></select></div><div class="table-scroll"><table class="report-table"><caption class="sr-only">研究报告列表</caption><thead><tr><th scope="col">研究标的</th><th scope="col">报告类型</th><th scope="col" class="is-numeric">更新时间</th><th scope="col">状态</th><th scope="col"><span class="sr-only">操作</span></th></tr></thead><tbody id="reportTable"></tbody></table></div><div class="library-footer"><span id="libraryCount"></span><span>点击报告，继续你的研究 {{ icon('arrow') }}</span></div><div class="compare-bar hidden" id="compareBar"><span id="compareCount">选择两份报告，开始并排对照</span><div><button class="text-button" id="clearCompare">清空选择</button><button class="button primary small" id="compareButton" disabled>对照两份报告 {{ icon('arrow') }}</button></div></div></section></section>
+<section id="compareView" class="view hidden"><div class="compare-toolbar"><div><span class="eyebrow" lang="en">PERSPECTIVES SIDE BY SIDE</span><h1 class="compare-title" tabindex="-1">让不同的观点，彼此照见。</h1></div><button class="button subtle small" id="backLibrary">← 返回报告库</button></div><div class="compare-grid" id="compareDocuments"></div></section>
+<section id="researchView" class="view hidden">
+<div class="research-topline"><button class="text-button back-button" id="backHome">← 返回工作台</button><div class="research-top-actions"><button class="text-button" id="focusButton">{{ icon('expand') }} 专注阅读</button><button class="button subtle small" id="regenerateButton">{{ icon('refresh') }} 更新报告</button></div></div>
+<div class="research-title-row"><div><span class="eyebrow" id="researchTypeLabel">完整公司研报</span><h1 tabindex="-1"><span id="researchStockName">研究报告</span><span class="stock-code-label" id="researchStockCode"></span></h1><p id="researchMeta">研究正在展开</p></div><span class="research-badge">{{ icon('spark') }} 双视角交叉验证</span></div>
+<div class="research-layout">
+<div class="report-column">
+<section class="panel price-panel"><div class="price-top"><div><span class="metric-label">最近收盘</span><div class="price-number" aria-live="polite" aria-atomic="true" aria-label="最近收盘价"><span id="stockPrice">—</span><small id="stockChange"></small></div></div><div class="price-top-right"><div class="chart-ranges" role="group" aria-label="走势图范围"><button data-range="7" aria-pressed="false">近 7 交易日</button><button class="active" data-range="30" aria-pressed="true">近 30 交易日</button></div><button class="icon-button" id="refreshSnapshot" title="刷新价格走势" aria-label="刷新价格走势">{{ icon('refresh') }}</button></div></div><div id="priceChart" class="price-chart"><div class="chart-empty">正在获取价格走势...</div></div><div class="price-footer"><span id="priceDate">—</span><span>来自公开行情 · 非实时交易报价</span></div></section>
+<section class="panel generation-panel hidden" id="generationPanel">
+<div class="generation-header"><span class="generation-spinner" aria-hidden="true"></span><div><h3 id="generationStatus" role="status" aria-live="polite" aria-atomic="true">正在准备研究</h3><p id="generationTime" aria-live="off">让数据与观点充分对话</p></div><button class="text-button" id="cancelGeneration">停止等待</button></div>
+<ol class="generation-steps" id="generationSteps" aria-label="研究进度"><li data-step="fetch_data">数据采集</li><li data-step="draft_generation">双视角初稿</li><li data-step="judge_round_1">交叉评审</li><li data-step="revision_round">报告修订</li><li data-step="judge_round_2">最终评选</li><li data-step="persist_result">保存结果</li></ol>
+<div class="generation-agents" id="generationAgents" role="list" aria-label="双视角研究进程"></div>
+<div class="generation-collect hidden" id="generationCollect" aria-live="off" aria-label="数据采集明细"></div>
+<div class="generation-stream hidden" id="generationStream">
+  <div class="generation-stream-head"><span id="generationStreamLabel">实时输出</span><button class="text-button" id="toggleStream" type="button">收起</button></div>
+  <div class="generation-stream-body" id="generationStreamBody" aria-live="off" aria-label="实时输出文本"></div>
+</div>
+</section>
+<section class="panel report-panel"><p id="reportFontHint" class="sr-only">点击可在 16 至 20 像素之间循环切换正文字号。</p><div class="report-toolbar"><span>{{ icon('file') }} 研究正文</span><div><button class="icon-button" id="findReport" aria-label="检索报告正文" aria-keyshortcuts="Control+Shift+F" title="检索正文 · Ctrl Shift F">{{ icon('search') }}</button><button class="icon-button" id="fontButton" aria-label="调整报告字号" aria-describedby="reportFontHint" title="调整字号">A<span class="font-small">a</span></button><button class="icon-button" id="copyReport" aria-label="复制报告" title="复制 Markdown">{{ icon('copy') }}</button><button class="icon-button" id="downloadReport" aria-label="下载报告" title="下载 Markdown">{{ icon('download') }}</button><button class="icon-button" id="printReport" aria-label="打印报告" title="打印 / 保存 PDF">{{ icon('print') }}</button><button class="icon-button" id="favoriteReport" aria-label="收藏报告" title="收藏报告">{{ icon('star') }}</button></div></div>
+<div class="report-findbar hidden" id="reportFindbar"><label>{{ icon('search') }}<input id="reportQuery" type="search" placeholder="在这份报告中查找…" maxlength="80" aria-label="报告正文关键词"></label><span id="reportMatches" role="status" aria-live="polite">输入关键词</span><button class="icon-button" id="previousMatch" aria-label="上一处匹配" disabled>↑</button><button class="icon-button" id="nextMatch" aria-label="下一处匹配" disabled>↓</button><button class="icon-button" id="closeReportFind" aria-label="关闭正文检索">{{ icon('close') }}</button></div>
+<div class="report-state hidden" id="reportNotice"></div><article id="reportContent" class="markdown-body"><div class="report-empty">{{ icon('spark') }}<h3>一份值得细读的研究，即将展开。</h3><p>财务与行业两个视角将共同撰写、评审并修订完整研报。</p></div></article><footer class="report-disclaimer">研究有边界，决策需独立。本内容基于公开资料与 AI 分析，仅供研究参考，不构成投资建议。</footer></section>
+</div>
+<aside class="research-assistant" id="researchAssistant">
+<details class="panel toc-panel" id="tocPanel"><summary aria-controls="reportToc">{{ icon('file') }}<h3>报告目录</h3>{{ icon('chevron') }}</summary><nav id="reportToc" aria-label="报告章节"><p class="muted">报告完成后，章节将在这里出现。</p></nav></details>
+<div class="assistant-tabs" role="group" aria-label="研究助手工具"><button class="active" data-assistant-tab="chat" aria-pressed="true" aria-controls="chatPanel">{{ icon('spark') }} AI 对话</button><button data-assistant-tab="notes" aria-pressed="false" aria-controls="notesPanel">{{ icon('file') }} 研究笔记</button></div>
+<section class="panel note-panel hidden" id="notesPanel"><div class="section-heading compact"><h3>我的研究笔记</h3><span class="mini-label">PRIVATE NOTES</span></div><textarea id="researchNotes" placeholder="记下你的判断、待验证的假设，或下次需要关注的指标..." maxlength="6000" aria-label="研究笔记"></textarea><div class="note-footer"><span id="noteStatus">自动保存在本浏览器</span><span id="noteCount">0 / 6000</span></div></section>
+<section class="panel chat-panel" id="chatPanel" aria-label="AI 研究对话">
+<div class="assistant-heading" id="assistantHeading"><span class="assistant-avatar">{{ icon('spark') }}</span><div><h3 id="chatTitle">与研究对话</h3><span><i class="status-dot"></i><span id="assistantStatus">基于当前报告回答</span></span></div><div class="assistant-actions"><button class="icon-button" id="expandChat" title="展开宽屏对话" aria-label="展开宽屏对话">{{ icon('expand') }}</button><button class="icon-button" id="clearChat" title="清空当前对话" aria-label="清空对话">{{ icon('refresh') }}</button></div></div>
+<div class="chat-messages" id="chatMessages" role="log" aria-label="研究对话记录" aria-live="off"><div class="chat-welcome">从报告出发，问得更深入。<span>你可以追问观点、比较风险，或核实关键数据。</span></div></div>
+<div class="question-suggestions" id="questionSuggestions"><button data-question="这份报告最值得关注的三个结论是什么？">提炼核心观点 {{ icon('arrow') }}</button><button data-question="当前最需要警惕哪些风险，应该跟踪哪些指标？">识别关键风险 {{ icon('arrow') }}</button><button data-question="从长期价值投资角度，如何评价这家公司？">看懂长期价值 {{ icon('arrow') }}</button></div>
+<div class="chat-position hidden" id="chatPosition"><button class="text-button" id="jumpToLatest" type="button">↓ 回到最新回答</button></div>
+<form class="chat-composer" id="questionForm"><textarea id="questionInput" rows="2" maxlength="2000" placeholder="关于这份报告，你想了解什么？" aria-label="输入研究问题" disabled></textarea><div class="composer-bottom"><span>Enter 发送 · Shift Enter 换行</span><button class="send-button" id="sendQuestion" aria-label="发送问题" disabled>{{ icon('arrow') }}</button><button class="send-button hidden" id="stopAnswer" type="button" aria-label="停止回答">{{ icon('close') }}</button></div></form><div class="chat-footnote"><span>结合报告与公开财务数据回答</span><button class="text-button" id="exportChat" type="button" disabled>{{ icon('download') }} 导出对话</button></div>
+</section>
+</aside>
+</div>
+</section>
+<section id="pulseView" class="view hidden" aria-labelledby="pulseTitle">
+<div class="pulse-head">
+  <div><span class="eyebrow" lang="en">COMPANY PULSE</span><h1 id="pulseTitle" tabindex="-1">公司动态</h1><p id="pulseSubtitle">公告、新闻与机构观点，一起看。</p></div>
+  <div class="pulse-head-actions"><span class="pulse-stamp" id="pulseStamp"></span><button class="button subtle small" id="refreshPulse">{{ icon('refresh') }} 刷新</button></div>
+</div>
+<div class="pulse-stats" id="pulseStats" role="status" aria-live="polite"></div>
+<div id="pulseEmpty" class="health-empty hidden">
+  <div class="health-empty-icon">{{ icon('globe') }}</div>
+  <h3>还没有选择研究标的</h3>
+  <p>从顶部搜索框选择一只 A 股公司，就能看到它的公告、新闻与机构观点。</p>
+  <div class="health-empty-picks" id="pulseEmptyPicks"></div>
+</div>
+<div class="pulse-grid" id="pulseBody">
+  <div class="pulse-main">
+    <section class="panel pulse-analysis-panel" id="pulseAnalysisPanel">
+      <div class="section-heading compact"><h2>{{ icon('spark') }} AI 速览</h2><button class="text-button" id="runAnalysis">生成分析 {{ icon('arrow') }}</button></div>
+      <div id="pulseAnalysis" class="pulse-analysis-body"><p class="muted">点击「生成分析」，让 AI 梳理近期公告、新闻与机构态度的要点。</p></div>
+    </section>
+    <section class="panel">
+      <div class="section-heading compact"><h2>事件时间线</h2><div class="pulse-filter" id="timelineFilter"></div></div>
+      <div id="timelineList" class="timeline-list" role="status" aria-live="polite"><div class="loading-placeholder">正在整理时间线…</div></div>
+    </section>
+    <section class="panel">
+      <div class="section-heading compact"><h2>公司公告</h2><div class="pulse-filter" id="noticeFilter"></div></div>
+      <div id="noticeList" class="notice-list" role="status" aria-live="polite"><div class="loading-placeholder">正在加载公告…</div></div>
+    </section>
+  </div>
+  <div class="pulse-side">
+    <section class="panel">
+      <div class="section-heading compact"><h2>券商评级</h2></div>
+      <div id="ratingPanel" class="rating-panel" role="status" aria-live="polite"><div class="loading-placeholder">正在加载评级…</div></div>
+      <div id="researchList" class="research-list" role="status" aria-live="polite"></div>
+    </section>
+    <section class="panel">
+      <div class="section-heading compact"><h2>市场新闻</h2></div>
+      <div id="newsList" class="news-list" role="status" aria-live="polite"><div class="loading-placeholder">正在加载新闻…</div></div>
+    </section>
+  </div>
+</div>
+</section>
+
+<section id="healthView" class="view hidden" aria-labelledby="healthTitle">
+<div class="pulse-head">
+  <div><span class="eyebrow" lang="en">COMPANY HEALTH</span><h1 id="healthTitle" tabindex="-1">公司体检</h1><p id="healthSubtitle">用连续报告期的财务指标，看经营质量的真实变化。</p></div>
+  <div class="pulse-head-actions"><span class="pulse-stamp" id="healthPeriod"></span><button class="button subtle small" id="refreshHealth">{{ icon('refresh') }} 重新抓取</button></div>
+</div>
+<div id="healthEmpty" class="health-empty hidden">
+  <div class="health-empty-icon">{{ icon('chart') }}</div>
+  <h3>还没有选择研究标的</h3>
+  <p>从顶部搜索框选择一只 A 股公司，就能看到它的财务体检结果。</p>
+  <div class="health-empty-picks" id="healthEmptyPicks"></div>
+</div>
+<div id="healthBody">
+  <div class="health-scores" id="healthScores" role="status" aria-live="polite"></div>
+  <div class="health-score-detail hidden" id="healthScoreDetail" aria-live="polite"></div>
+  <div class="health-grid">
+    <section class="panel"><div class="section-heading compact"><h2>经营趋势</h2><div class="chart-ranges" id="healthRange" role="group" aria-label="经营趋势区间"><button data-hrange="8" aria-pressed="false">近 8 期</button><button class="active" data-hrange="12" aria-pressed="true">近 12 期</button></div></div><div id="healthTrend" class="health-chart" role="status" aria-live="polite"></div></section>
+    <section class="panel"><div class="section-heading compact"><h2>同业对比</h2><span class="mini-label" id="healthPeerHint">加入关注或对比的标的</span></div><div id="healthPeers" class="health-peers"></div></section>
+  </div>
+  <section class="panel"><div class="section-heading compact"><h2>指标明细</h2><span class="mini-label" id="healthSource"></span></div><div class="table-scroll"><table class="report-table health-table"><caption class="sr-only">财务指标明细</caption><thead id="healthTableHead"></thead><tbody id="healthTableBody"></tbody></table></div></section>
+</div>
+</section>
+{% include 'workspace-tools.html' %}
+<footer class="workspace-footer"><span>FinSight · 看见价值，保持独立。</span><span>为更清晰的研究而设计 <span class="footer-dot">✦</span></span></footer>
+</div>
+</main>
+<dialog class="chat-dialog" id="chatDialog" aria-labelledby="chatTitle"></dialog>
+<div class="toast-stack" id="toastStack" role="status" aria-live="polite"></div>
+<button class="page-ask-fab" id="pageAskFab" type="button" aria-label="打开页面助手" aria-expanded="false" aria-controls="pageAskPanel" aria-keyshortcuts="Alt+Q" hidden>{{ icon('spark') }}</button>
+<section class="page-ask-panel" id="pageAskPanel" aria-label="页面助手" role="region" hidden>
+  <header class="page-ask-head">
+    <div><span class="eyebrow" lang="en">PAGE ASSISTANT</span><h3 id="pageAskTitle">页面助手</h3></div>
+    <button class="icon-button" id="pageAskClose" aria-label="收起助手">{{ icon('close') }}</button>
+  </header>
+  <div class="page-ask-messages" id="pageAskMessages" role="log" aria-live="polite" aria-label="页面助手对话"><div class="page-ask-welcome">选中页面上的文字可以直接提问，也可以问我这一页的数据怎么看。</div></div>
+  <p id="pageAskInputHint" class="sr-only">可以选中页面文字后点击「问 AI」或按 Alt+Q，也可以直接输入问题，按 Enter 发送。</p><div class="page-ask-selection hidden" id="pageAskSelection"><span id="pageAskSelectionText"></span><button type="button" class="icon-button" id="pageAskClearSelection" aria-label="取消选中文字">{{ icon('close') }}</button></div>
+  <form class="page-ask-form" id="pageAskForm">
+    <textarea id="pageAskInput" rows="2" placeholder="就这一页的内容提问…" aria-label="向页面助手提问" aria-describedby="pageAskInputHint"></textarea>
+    <button class="send-button" id="pageAskSend" type="submit" aria-label="发送问题">{{ icon('arrow') }}</button>
+  </form>
+</section>
+<div class="selection-ask hidden" id="selectionAsk"><button type="button" id="selectionAskButton" aria-keyshortcuts="Alt+Q" title="快捷键 Alt+Q">{{ icon('spark') }} 问 AI</button></div>
+<dialog class="method-dialog" id="methodDialog"><button class="icon-button dialog-close" id="closeMethod" aria-label="关闭">{{ icon('close') }}</button><span class="eyebrow">HOW WE RESEARCH</span><h2>让观点，经过另一种视角。</h2><p>我们从公开行情与财务资料出发，让财务分析和行业策略两个角色独立写作，再经过评审与交叉修订，选出最终报告。</p><div class="method-flow"><span>公开数据</span>{{ icon('arrow') }}<span>双视角研究</span>{{ icon('arrow') }}<span>评审与修订</span></div><p class="muted">AI 能帮助整理信息，但不能消除数据缺失与市场不确定性。请核实关键事实，并独立做出投资决策。</p></dialog>
+</body></html>
